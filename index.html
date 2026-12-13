@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        if (window.__tichoraExtGuardInstalled) return;
+        var p = ['chrome-extension://', 'moz-extension://', 'safari-extension://', 'safari-web-extension://'];
+        function hasExt(v) {
+          if (!v) return false;
+          var s = typeof v === 'string' ? v : (v.stack || '') + ' ' + (v.filename || '');
+          for (var i = 0; i < p.length; i++) {
+            if (s.indexOf(p[i]) !== -1) return true;
+          }
+          return false;
+        }
+        window.__tichoraExtGuardInstalled = true;
+        window.addEventListener('error', function (e) {
+          if (hasExt(e.filename) || hasExt(e.error)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          if (hasExt(e.reason)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        }, true);
+        var origErr = console.error.bind(console);
+        var filteredErr = function () {
+          for (var i = 0; i < arguments.length; i++) {
+            if (hasExt(arguments[i])) return;
+          }
+          return origErr.apply(console, arguments);
+        };
+        window.__tichoraConsoleErrorFn = filteredErr;
+        console.error = filteredErr;
+      })();
+    </script>
+    <title>HainoTeko GP-9 Valued Combo — Dual Smartwatch & Executive Gift Set</title>
+    <meta
+      name="description"
+      content="Own the HainoTeko Germany Smart Watch GP-9 Valued Combo worth ₦60,000 for ₦45,000 today. Includes Series & Round smartwatches with dedicated straps, executive pen, leather wallet, and designer belt. Free delivery around Lagos Island."
+    />
+    <link rel="canonical" href="https://tichora.store/" />
+    <meta property="og:url" content="https://tichora.store/" />
+    <meta property="og:title" content="HainoTeko GP-9 Valued Combo — ₦45,000 Exclusive Offer" />
+    <meta
+      property="og:description"
+      content="Two upgraded smartwatches (Series & Round) plus luxury pen, wallet, and belt. Worth ₦60,000, now ₦45,000 with free Lagos Island delivery."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://www.googletagmanager.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F7F5F0] text-[#141416] antialiased selection:bg-[#C69C43]/20 selection:text-[#141416]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

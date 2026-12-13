@@ -1,0 +1,154 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'kadisa2030@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidDeliveryFeeForZone(zone, fee) {
+      return (zone == 'lagos-island' && fee == 0) ||
+             (zone == 'lagos-mainland' && fee == 2500) ||
+             (zone == 'outside-lagos' && fee == 4500);
+    }
+
+    function isValidOrderFields(data) {
+      return data.keys().hasAll([
+          'orderCode', 'fullName', 'phone', 'address',
+          'deliveryZone', 'zoneLabel', 'quantity', 'unitOfferPrice',
+          'deliveryFee', 'total', 'paymentMethod', 'note',
+          'status', 'syncedToSheet', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderCode', 'fullName', 'phone', 'address',
+          'deliveryZone', 'zoneLabel', 'quantity', 'unitOfferPrice',
+          'deliveryFee', 'total', 'paymentMethod', 'note',
+          'status', 'syncedToSheet', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderCode is string && data.orderCode.size() >= 6 && data.orderCode.size() <= 16 && data.orderCode.matches('^GP9-[0-9]{4,8}$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 20 &&
+        data.address is string && data.address.size() >= 6 && data.address.size() <= 250 &&
+        data.deliveryZone in ['lagos-island', 'lagos-mainland', 'outside-lagos'] &&
+        data.zoneLabel is string && data.zoneLabel.size() >= 2 && data.zoneLabel.size() <= 60 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 10 &&
+        data.unitOfferPrice is int && data.unitOfferPrice == 45000 &&
+        data.deliveryFee is int && isValidDeliveryFeeForZone(data.deliveryZone, data.deliveryFee) &&
+        data.total is int && data.total == (data.quantity * 45000) + data.deliveryFee &&
+        data.paymentMethod in ['cash-on-delivery', 'bank-transfer'] &&
+        data.note is string && data.note.size() <= 300 &&
+        data.status in ['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] &&
+        data.syncedToSheet is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderCreate(data) {
+      return isValidOrderFields(data) &&
+        data.status == 'pending' &&
+        data.syncedToSheet == false &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOrderUpdate(data, oldData) {
+      return isValidOrderFields(data) &&
+        data.orderCode == oldData.orderCode &&
+        data.fullName == oldData.fullName &&
+        data.phone == oldData.phone &&
+        data.address == oldData.address &&
+        data.deliveryZone == oldData.deliveryZone &&
+        data.zoneLabel == oldData.zoneLabel &&
+        data.quantity == oldData.quantity &&
+        data.unitOfferPrice == oldData.unitOfferPrice &&
+        data.deliveryFee == oldData.deliveryFee &&
+        data.total == oldData.total &&
+        data.paymentMethod == oldData.paymentMethod &&
+        data.note == oldData.note &&
+        data.createdAt == oldData.createdAt &&
+        data.updatedAt == request.time;
+    }
+
+    function isOrderStatusAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    function isOrderSyncAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['syncedToSheet', 'updatedAt']);
+    }
+
+    function isOrderStatusAndSyncAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['status', 'syncedToSheet', 'updatedAt']);
+    }
+
+    function isValidSheetsConfig(data) {
+      return data.keys().hasAll([
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'sheetName', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'sheetName', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 10 && data.spreadsheetId.size() <= 120 && data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.spreadsheetTitle is string && data.spreadsheetTitle.size() >= 1 && data.spreadsheetTitle.size() <= 150 &&
+        data.spreadsheetUrl is string && data.spreadsheetUrl.size() >= 10 && data.spreadsheetUrl.size() <= 300 &&
+        data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 100 &&
+        data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 120 &&
+        data.updatedAt == request.time;
+    }
+
+    // Startup connection check document (no PII)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin roster (read-only by owner/admin; managed via console)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list, write: if false;
+    }
+
+    // Customer Orders (PII isolated to Admin; public create with strict pricing & schema enforcement)
+    match /orders/{orderId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming());
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrderUpdate(incoming(), existing()) && (
+        isOrderStatusAction() || isOrderSyncAction() || isOrderStatusAndSyncAction()
+      );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Admin Google Sheets configuration
+    match /adminConfig/{configId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidSheetsConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

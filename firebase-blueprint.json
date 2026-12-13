@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "CustomerOrder": {
+      "title": "CustomerOrder",
+      "description": "A customer purchase order submitted through the GP-9 Valued Combo pop-up checkout form.",
+      "type": "object",
+      "properties": {
+        "orderCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "pattern": "^GP9-[0-9]{4,8}$",
+          "description": "Human-readable order tracking code."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Customer full name."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "description": "Customer phone or WhatsApp contact number."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 250,
+          "description": "Street delivery address and closest landmark."
+        },
+        "deliveryZone": {
+          "type": "string",
+          "enum": ["lagos-island", "lagos-mainland", "outside-lagos"],
+          "description": "Selected delivery zone identifier."
+        },
+        "zoneLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the delivery zone."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Number of GP-9 combo boxes ordered (1 to 10)."
+        },
+        "unitOfferPrice": {
+          "type": "number",
+          "description": "Unit offer price in Naira (45000)."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Calculated delivery fee in Naira (0 for Lagos Island)."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total payable amount in Naira."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash-on-delivery", "bank-transfer"],
+          "description": "Chosen payment option."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional delivery instructions."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "dispatched", "delivered", "cancelled"],
+          "description": "Fulfillment workflow status."
+        },
+        "syncedToSheet": {
+          "type": "boolean",
+          "description": "Whether this order has been appended to the linked Google Sheet."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was last updated."
+        }
+      },
+      "required": [
+        "orderCode",
+        "fullName",
+        "phone",
+        "address",
+        "deliveryZone",
+        "zoneLabel",
+        "quantity",
+        "unitOfferPrice",
+        "deliveryFee",
+        "total",
+        "paymentMethod",
+        "note",
+        "status",
+        "syncedToSheet",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SheetsSyncConfig": {
+      "title": "SheetsSyncConfig",
+      "description": "Admin-managed Google Sheets destination configuration for syncing orders.",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Google Spreadsheet document ID."
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "Title of the connected Google Spreadsheet."
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 300,
+          "description": "Direct HTTPS URL to the Google Spreadsheet."
+        },
+        "sheetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Active worksheet tab name inside the spreadsheet."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "UID or email of the admin who saved this configuration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sheet config was updated."
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "spreadsheetUrl",
+        "sheetName",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/CustomerOrder"
+      },
+      "description": "Customer orders submitted from the GP-9 sales page checkout modal."
+    },
+    "/adminConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/SheetsSyncConfig"
+      },
+      "description": "Admin-only Google Sheets integration configuration."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized admin UIDs for role lookup."
+    }
+  }
+}

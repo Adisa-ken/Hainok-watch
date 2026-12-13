@@ -1,0 +1,6 @@
+{
+  "name": "HainoTeko GP-9 Valued Combo",
+  "description": "Luxury Smart Watch GP-9 Valued Combo with 2 upgraded smartwatches, executive pen, leather wallet, and designer belt. Free delivery around Lagos Island.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
