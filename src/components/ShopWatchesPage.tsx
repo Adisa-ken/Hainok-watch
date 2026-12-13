@@ -7,6 +7,7 @@ import {
   Play,
   Search,
   Sparkles,
+  Watch,
   X,
 } from 'lucide-react';
 import {
@@ -17,6 +18,10 @@ import {
   type WatchBrandId,
   type WristWatchItem,
 } from '../data/watchesCatalog';
+import {
+  buildCustomWatchWhatsAppUrl,
+  type CustomWatchRecord,
+} from '../utils/customWatchCore';
 import { SALES_WHATSAPP_DISPLAY, buildWhatsAppDirectUrl } from '../utils/orderPricing';
 import {
   trackCollectionFilter,
@@ -27,12 +32,46 @@ import {
 interface ShopWatchesPageProps {
   onBackToSales: () => void;
   onOrderGp9Click: () => void;
+  customWatches?: CustomWatchRecord[];
 }
 
-export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesPageProps) {
+function CustomWatchThumb({ watch }: { watch: CustomWatchRecord }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed || !watch.image) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center bg-[#18181D] p-4 text-center text-[#D6D2C9]">
+        <Watch className="h-7 w-7 text-[#D4AC56]" aria-hidden="true" />
+        <p className="mt-2 text-xs font-semibold text-[#F7F5F0]">{watch.brandLabel}</p>
+        <p className="mt-0.5 text-[11px] text-[#B8B3A8]">{watch.modelCode}</p>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={watch.image}
+      alt={`${watch.name} — ${watch.colorway}`}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+    />
+  );
+}
+
+type QuickViewWatchItem = WristWatchItem & {
+  priceLabel?: string;
+};
+
+export function ShopWatchesPage({
+  onBackToSales,
+  onOrderGp9Click,
+  customWatches = [],
+}: ShopWatchesPageProps) {
   const [brandFilter, setBrandFilter] = useState<'all' | WatchBrandId>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedWatch, setSelectedWatch] = useState<WristWatchItem | null>(null);
+  const [selectedWatch, setSelectedWatch] = useState<QuickViewWatchItem | null>(null);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
 
   const collectionCounts = useMemo(() => {
@@ -74,7 +113,7 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
     );
   };
 
-  const openQuickView = (watch: WristWatchItem) => {
+  const openQuickView = (watch: QuickViewWatchItem) => {
     setSelectedWatch(watch);
     setActiveMediaIndex(0);
     trackWatchQuickView(watch);
@@ -141,7 +180,7 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
               href="#catalog-grid"
               className="hover:text-[#F7F5F0] transition-colors whitespace-nowrap shrink-0"
             >
-              All Watches ({WRIST_WATCHES_CATALOG.length})
+              All Watches ({WRIST_WATCHES_CATALOG.length + customWatches.length})
             </a>
             <button
               type="button"
@@ -190,7 +229,7 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
                   href="#catalog-grid"
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D4AC56] px-5 py-3.5 text-sm font-semibold text-[#121215] transition-colors hover:bg-[#E0BC6C] whitespace-nowrap shrink-0"
                 >
-                  <span>Browse Watches ({WRIST_WATCHES_CATALOG.length})</span>
+                  <span>Browse Watches ({WRIST_WATCHES_CATALOG.length + customWatches.length})</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <a
@@ -287,6 +326,116 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
             </div>
           </div>
         </section>
+
+        {/* Admin-Added Newly Featured Wristwatches */}
+        {customWatches.length > 0 && (
+          <section className="border-b border-[#141416]/10 bg-white py-10">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold tracking-wider text-[#8A6721] uppercase">
+                    Latest Arrivals
+                  </p>
+                  <h2 className="mt-1 font-display text-2xl font-semibold text-[#141416]">
+                    Freshly Added Timepieces
+                  </h2>
+                </div>
+                <p className="text-xs text-[#5C5952] tabular-nums">
+                  {customWatches.length} newly listed {customWatches.length === 1 ? 'watch' : 'watches'}
+                </p>
+              </div>
+
+              <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {customWatches.map((watch) => (
+                  <article
+                    key={watch.id}
+                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#141416]/12 bg-[#FAF9F6] transition-colors hover:border-[#8A6721]/60"
+                  >
+                    <div>
+                      <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141416]/5">
+                        <CustomWatchThumb watch={watch} />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openQuickView({
+                              id: watch.id,
+                              modelCode: watch.modelCode,
+                              brandId: 'rolex',
+                              collectionLabel: watch.brandLabel,
+                              name: watch.name,
+                              colorway: watch.colorway,
+                              strapType: watch.strapType,
+                              highlights: watch.highlights,
+                              image: watch.image,
+                              inStock: watch.inStock,
+                              priceLabel: watch.priceLabel,
+                            })
+                          }
+                          aria-label={`Inspect ${watch.name}`}
+                          className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-[#121215]/85 px-3 py-1.5 text-[11px] font-medium text-[#F7F5F0] backdrop-blur-xs transition-colors hover:bg-[#121215] cursor-pointer"
+                        >
+                          <Expand className="h-3 w-3 text-[#D4AC56]" aria-hidden="true" />
+                          <span>Inspect</span>
+                        </button>
+                      </div>
+
+                      <div className="p-5 pb-0">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wider uppercase">
+                          <span className="text-[#8A6721]">{watch.brandLabel}</span>
+                          <span className="text-[#6B675E] tabular-nums">{watch.modelCode}</span>
+                        </div>
+                        <h3 className="mt-1.5 font-display text-lg font-semibold leading-snug text-[#141416]">
+                          {watch.name}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4E4C46]">
+                          {watch.colorway} · {watch.strapType}
+                        </p>
+                        <ul className="mt-3 space-y-1 border-t border-[#141416]/10 pt-3 text-xs text-[#5C5952]">
+                          {watch.highlights.slice(0, 2).map((item) => (
+                            <li key={item}>· {item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="p-5 pt-4">
+                      <div className="mb-3 flex items-baseline justify-between">
+                        <span className="text-[11px] font-medium tracking-wide text-[#6B675E] uppercase">
+                          Price
+                        </span>
+                        <span className="text-xs font-semibold text-[#141416] tabular-nums">
+                          {watch.priceLabel || 'Inquire on WhatsApp'}
+                        </span>
+                      </div>
+
+                      <a
+                        href={buildCustomWatchWhatsAppUrl(watch)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackWhatsAppLead({
+                            source: 'shop_added_watch',
+                            watch: {
+                              id: watch.id,
+                              modelCode: watch.modelCode,
+                              collectionLabel: watch.brandLabel,
+                              name: watch.name,
+                              colorway: watch.colorway,
+                            },
+                          })
+                        }
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#14532D] px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#166534]"
+                      >
+                        <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Ask Price on WhatsApp</span>
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Main Filterable Wristwatch Grid */}
         <section id="catalog-grid" className="py-12 sm:py-16">
@@ -530,6 +679,7 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
                     <img
                       src={activeMedia?.src ?? selectedWatch.image}
                       alt={selectedWatch.name}
+                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
                   )}
@@ -612,8 +762,9 @@ export function ShopWatchesPage({ onBackToSales, onOrderGp9Click }: ShopWatchesP
                 <div className="mt-6 border-t border-[#141416]/10 pt-5">
                   <div className="mb-3 flex items-baseline justify-between text-xs">
                     <span className="text-[#5C5952]">Asking Price</span>
-                    <span className="font-semibold text-[#141416]">
-                      Direct WhatsApp Quote ({SALES_WHATSAPP_DISPLAY})
+                    <span className="font-semibold text-[#141416] tabular-nums">
+                      {selectedWatch.priceLabel ||
+                        `Direct WhatsApp Quote (${SALES_WHATSAPP_DISPLAY})`}
                     </span>
                   </div>
 

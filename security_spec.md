@@ -19,3 +19,8 @@
 10. Admin update attempting to mutate immutable `total` or `createdAt` -> DENIED via `affectedKeys().hasOnly(...)` + immutability check.
 11. Unauthenticated or non-admin read/write on `/adminConfig/googleSheets` -> DENIED.
 12. Non-admin attempting to write self into `/admins/{uid}` -> DENIED (`allow write: if false`).
+13. Non-admin attempting `create`, `update`, or `delete` on `/watches/{watchId}` -> DENIED.
+14. Public `get` or `list` query for `/watches` where `featuredOnLanding == false` -> DENIED (`allow get`/`list` requires `resource.data.featuredOnLanding == true || isAdmin()`).
+15. Admin creating a watch with unsafe image scheme (`javascript:...` or `data:text/html`) or > 250KB payload -> DENIED via `isValidWatchImage`.
+16. Admin creating a watch with empty `highlights`, > 3 highlights, or client-forged `createdBy` / `createdAt` -> DENIED.
+

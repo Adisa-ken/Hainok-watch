@@ -38,6 +38,7 @@ import {
 } from '../services/ordersService';
 import { formatNaira } from '../utils/orderPricing';
 import { buildCsvFilename, buildOrdersCsv } from '../utils/ordersCsv';
+import { AdminWatchesManager } from './AdminWatchesManager';
 
 interface AdminDashboardProps {
   onBackToSales: () => void;
@@ -334,6 +335,9 @@ export function AdminDashboard({ onBackToSales }: AdminDashboardProps) {
             <a href="#orders-overview" className="hover:text-[#F7F5F0] whitespace-nowrap shrink-0">
               Orders
             </a>
+            <a href="#landing-watches" className="hover:text-[#F7F5F0] whitespace-nowrap shrink-0">
+              Wristwatches
+            </a>
             <a href="#sheets-sync" className="hover:text-[#F7F5F0] whitespace-nowrap shrink-0">
               Google Sheets
             </a>
@@ -498,6 +502,9 @@ export function AdminDashboard({ onBackToSales }: AdminDashboardProps) {
                 </p>
               </div>
             </section>
+
+            {/* Admin-Managed Landing Page Wristwatches */}
+            <AdminWatchesManager authReady={authReady} adminAuthorized={adminAuthorized} />
 
             {/* Google Sheets Integration Panel */}
             <section

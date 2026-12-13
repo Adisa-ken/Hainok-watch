@@ -122,6 +122,66 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidWatchImage(image) {
+      return image is string &&
+        image.size() >= 10 &&
+        image.size() <= 250000 &&
+        (
+          image.matches('^https://.*') ||
+          image.matches('^/assets/.*') ||
+          image.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidWatchHighlights(highlights) {
+      return highlights is list &&
+        highlights.size() >= 1 &&
+        highlights.size() <= 3 &&
+        highlights[0] is string && highlights[0].size() >= 2 && highlights[0].size() <= 120 &&
+        (highlights.size() < 2 || (highlights[1] is string && highlights[1].size() >= 2 && highlights[1].size() <= 120)) &&
+        (highlights.size() < 3 || (highlights[2] is string && highlights[2].size() >= 2 && highlights[2].size() <= 120));
+    }
+
+    function isValidCustomWatchFields(data) {
+      return data.keys().hasAll([
+          'modelCode', 'name', 'brandLabel', 'colorway', 'strapType',
+          'priceLabel', 'highlights', 'image', 'featuredOnLanding',
+          'inStock', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'modelCode', 'name', 'brandLabel', 'colorway', 'strapType',
+          'priceLabel', 'highlights', 'image', 'featuredOnLanding',
+          'inStock', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.modelCode is string && data.modelCode.size() >= 2 && data.modelCode.size() <= 24 && data.modelCode.matches('^[A-Za-z0-9_\\-]{2,24}$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.brandLabel is string && data.brandLabel.size() >= 2 && data.brandLabel.size() <= 60 &&
+        data.colorway is string && data.colorway.size() >= 2 && data.colorway.size() <= 120 &&
+        data.strapType is string && data.strapType.size() >= 2 && data.strapType.size() <= 80 &&
+        data.priceLabel is string && data.priceLabel.size() <= 40 &&
+        isValidWatchHighlights(data.highlights) &&
+        isValidWatchImage(data.image) &&
+        data.featuredOnLanding is bool &&
+        data.inStock is bool &&
+        data.createdBy is string && data.createdBy.size() >= 3 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomWatchCreate(data) {
+      return isValidCustomWatchFields(data) &&
+        data.createdBy == request.auth.uid &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidCustomWatchUpdate(data, oldData) {
+      return isValidCustomWatchFields(data) &&
+        data.createdBy == oldData.createdBy &&
+        data.createdAt == oldData.createdAt &&
+        data.updatedAt == request.time;
+    }
+
     // Startup connection check document (no PII)
     match /test/connection {
       allow get: if true;
@@ -142,6 +202,22 @@ service cloud.firestore {
         isOrderStatusAction() || isOrderSyncAction() || isOrderStatusAndSyncAction()
       );
       allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Storefront wristwatches managed by Admin (no PII)
+    match /watches/{watchId} {
+      allow get: if isValidId(watchId) && (resource.data.featuredOnLanding == true || isAdmin());
+      allow list: if resource.data.featuredOnLanding == true || isAdmin();
+      allow create: if isAdmin() && isValidId(watchId) && isValidCustomWatchCreate(incoming());
+      allow update: if isAdmin() && isValidId(watchId) && isValidCustomWatchUpdate(incoming(), existing()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['featuredOnLanding', 'updatedAt']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'updatedAt']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'modelCode', 'name', 'brandLabel', 'colorway', 'strapType',
+          'priceLabel', 'highlights', 'image', 'featuredOnLanding', 'inStock', 'updatedAt'
+        ])
+      );
+      allow delete: if isAdmin() && isValidId(watchId);
     }
 
     // Admin Google Sheets configuration

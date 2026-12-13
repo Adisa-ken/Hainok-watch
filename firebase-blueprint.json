@@ -177,6 +177,99 @@
         }
       },
       "required": ["email", "role", "createdAt"]
+    },
+    "CustomWatch": {
+      "title": "CustomWatch",
+      "description": "Admin-managed luxury wristwatch or combo featured on the landing page and watch store.",
+      "type": "object",
+      "properties": {
+        "modelCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9_-]{2,24}$",
+          "description": "Unique watch catalog reference code."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display title of the wristwatch."
+        },
+        "brandLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Watch brand or collection name."
+        },
+        "colorway": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Case finish and dial color description."
+        },
+        "strapType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Bracelet or strap material description."
+        },
+        "priceLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional Naira price string (empty means inquire on WhatsApp)."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "1 to 3 concise feature bullet strings (max 120 chars each)."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 250000,
+          "pattern": "^(https://|/assets/|data:image/(jpeg|jpg|png|webp);base64,)",
+          "description": "HTTPS URL, local asset path, or compressed JPEG/PNG/WebP data URI."
+        },
+        "featuredOnLanding": {
+          "type": "boolean",
+          "description": "Whether this watch appears on the main landing page showcase."
+        },
+        "inStock": {
+          "type": "boolean",
+          "description": "Whether the watch is currently available for order."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "UID of the store admin who created the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the watch listing was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the watch listing was last updated."
+        }
+      },
+      "required": [
+        "modelCode",
+        "name",
+        "brandLabel",
+        "colorway",
+        "strapType",
+        "priceLabel",
+        "highlights",
+        "image",
+        "featuredOnLanding",
+        "inStock",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -185,6 +278,12 @@
         "$ref": "#/entities/CustomerOrder"
       },
       "description": "Customer orders submitted from the GP-9 sales page checkout modal."
+    },
+    "/watches/{watchId}": {
+      "schema": {
+        "$ref": "#/entities/CustomWatch"
+      },
+      "description": "Admin-added wristwatches displayed on the landing page and shop vault."
     },
     "/adminConfig/{configId}": {
       "schema": {

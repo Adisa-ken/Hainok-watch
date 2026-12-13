@@ -12,6 +12,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { resolveAppView, type AppView } from './utils/appRoute';
 import { initGoogleAnalytics, trackBeginCheckout, trackPageView } from './utils/analytics';
 import { OFFER_PRICE_NGN } from './utils/orderPricing';
+import type { CustomWatchRecord } from './utils/customWatchCore';
+import { fetchFeaturedLandingWatches } from './services/watchesService';
 
 function getInitialView(): AppView {
   if (typeof window === 'undefined') return 'sales';
@@ -21,6 +23,7 @@ function getInitialView(): AppView {
 export default function App() {
   const [view, setView] = useState<AppView>(getInitialView);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [customWatches, setCustomWatches] = useState<CustomWatchRecord[]>([]);
 
   useEffect(() => {
     initGoogleAnalytics();
@@ -33,6 +36,17 @@ export default function App() {
 
   useEffect(() => {
     trackPageView(view);
+    if (view !== 'admin') {
+      let active = true;
+      void fetchFeaturedLandingWatches().then((items) => {
+        if (active) {
+          setCustomWatches(items);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
   }, [view]);
 
   const openCheckout = () => {
@@ -61,6 +75,7 @@ export default function App() {
           <ShopWatchesPage
             onBackToSales={() => navigateToView('sales')}
             onOrderGp9Click={openCheckout}
+            customWatches={customWatches}
           />
           <CheckoutModal isOpen={isCheckoutOpen} onClose={closeCheckout} />
         </>
@@ -81,6 +96,7 @@ export default function App() {
             <OfferAndProof
               onOrderClick={openCheckout}
               onShopMoreClick={() => navigateToView('shop')}
+              customWatches={customWatches}
             />
           </main>
 
