@@ -227,3 +227,172 @@ export async function fetchFeaturedWatchesViaRest(
     clearTimeout(timer);
   }
 }
+
+export interface FirestoreRestGp9PricingDocument {
+  name?: string;
+  fields?: Record<string, { integerValue?: string; stringValue?: string }>;
+}
+
+export interface ParsedRestGp9Pricing {
+  regularPriceNgn: number;
+  offerPriceNgn: number;
+  lagosIslandFee: number;
+  lagosMainlandFee: number;
+  outsideLagosFee: number;
+}
+
+export function buildStorePricingGetEndpoint(
+  projectId: string,
+  databaseId: string,
+  apiKey: string,
+): string {
+  const encodedProject = encodeURIComponent(projectId);
+  const encodedDb = encodeURIComponent(databaseId);
+  const encodedKey = encodeURIComponent(apiKey);
+  return `https://firestore.googleapis.com/v1/projects/${encodedProject}/databases/${encodedDb}/documents/storePricing/gp9?key=${encodedKey}`;
+}
+
+export function parseFirestoreGp9PricingDocument(
+  doc: FirestoreRestGp9PricingDocument | undefined,
+): ParsedRestGp9Pricing | null {
+  if (!doc?.fields) return null;
+  const f = doc.fields;
+  const regularPriceNgn = Number.parseInt(f.regularPriceNgn?.integerValue ?? '', 10);
+  const offerPriceNgn = Number.parseInt(f.offerPriceNgn?.integerValue ?? '', 10);
+  const lagosIslandFee = Number.parseInt(f.lagosIslandFee?.integerValue ?? '', 10);
+  const lagosMainlandFee = Number.parseInt(f.lagosMainlandFee?.integerValue ?? '', 10);
+  const outsideLagosFee = Number.parseInt(f.outsideLagosFee?.integerValue ?? '', 10);
+
+  if (
+    !Number.isSafeInteger(regularPriceNgn) ||
+    !Number.isSafeInteger(offerPriceNgn) ||
+    !Number.isSafeInteger(lagosIslandFee) ||
+    !Number.isSafeInteger(lagosMainlandFee) ||
+    !Number.isSafeInteger(outsideLagosFee)
+  ) {
+    return null;
+  }
+
+  return {
+    regularPriceNgn,
+    offerPriceNgn,
+    lagosIslandFee,
+    lagosMainlandFee,
+    outsideLagosFee,
+  };
+}
+
+export async function fetchGp9PricingViaRest(
+  projectId: string,
+  databaseId: string,
+  apiKey: string,
+  timeoutMs = 5000,
+): Promise<ParsedRestGp9Pricing | null> {
+  const endpoint = buildStorePricingGetEndpoint(projectId, databaseId, apiKey);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, { signal: controller.signal });
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`Firestore REST pricing fetch failed (${response.status})`);
+    }
+    const doc = (await response.json()) as FirestoreRestGp9PricingDocument;
+    return parseFirestoreGp9PricingDocument(doc);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface FirestoreRestWatchPriceDocument {
+  name?: string;
+  fields?: Record<string, { stringValue?: string; integerValue?: string }>;
+}
+
+export interface ParsedRestWatchPrice {
+  watchId: string;
+  modelCode: string;
+  priceNgn: number;
+  regularPriceNgn: number;
+}
+
+export function buildWatchPricesQueryBody(): Record<string, unknown> {
+  return {
+    structuredQuery: {
+      from: [{ collectionId: 'watchPrices' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'priceNgn' },
+          op: 'GREATER_THAN',
+          value: { integerValue: '0' },
+        },
+      },
+      limit: 150,
+    },
+  };
+}
+
+export function parseFirestoreWatchPriceDocument(
+  doc: FirestoreRestWatchPriceDocument | undefined,
+): ParsedRestWatchPrice | null {
+  if (!doc?.name || !doc.fields) return null;
+  const f = doc.fields;
+  const parts = doc.name.split('/');
+  const watchId = f.watchId?.stringValue ?? parts[parts.length - 1] ?? '';
+  const modelCode = f.modelCode?.stringValue ?? '';
+  const priceNgn = Number.parseInt(f.priceNgn?.integerValue ?? '', 10);
+  const regularPriceNgn = Number.parseInt(f.regularPriceNgn?.integerValue ?? '0', 10);
+
+  if (!watchId || !Number.isSafeInteger(priceNgn) || priceNgn <= 0) {
+    return null;
+  }
+
+  return {
+    watchId,
+    modelCode,
+    priceNgn,
+    regularPriceNgn: Number.isSafeInteger(regularPriceNgn) ? regularPriceNgn : 0,
+  };
+}
+
+export async function fetchCatalogWatchPricesViaRest(
+  projectId: string,
+  databaseId: string,
+  apiKey: string,
+  timeoutMs = 5500,
+): Promise<Record<string, ParsedRestWatchPrice>> {
+  const endpoint = buildWatchesRunQueryEndpoint(projectId, databaseId, apiKey);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(buildWatchPricesQueryBody()),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Firestore REST watch prices query failed (${response.status})`);
+    }
+
+    const rows = (await response.json()) as Array<{ document?: FirestoreRestWatchPriceDocument }>;
+    const result: Record<string, ParsedRestWatchPrice> = {};
+    for (const row of rows) {
+      const parsed = parseFirestoreWatchPriceDocument(row.document);
+      if (parsed) {
+        result[parsed.watchId] = parsed;
+      }
+    }
+    return result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

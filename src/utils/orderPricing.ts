@@ -3,6 +3,22 @@ export const OFFER_PRICE_NGN = 45000;
 
 export type DeliveryZoneId = 'lagos-island' | 'lagos-mainland' | 'outside-lagos';
 
+export interface StoreGp9Pricing {
+  regularPriceNgn: number;
+  offerPriceNgn: number;
+  lagosIslandFee: number;
+  lagosMainlandFee: number;
+  outsideLagosFee: number;
+}
+
+export const DEFAULT_STORE_PRICING: StoreGp9Pricing = {
+  regularPriceNgn: REGULAR_PRICE_NGN,
+  offerPriceNgn: OFFER_PRICE_NGN,
+  lagosIslandFee: 0,
+  lagosMainlandFee: 2500,
+  outsideLagosFee: 4500,
+};
+
 export interface DeliveryZoneOption {
   id: DeliveryZoneId;
   label: string;
@@ -16,21 +32,21 @@ export const DELIVERY_ZONES: DeliveryZoneOption[] = [
     id: 'lagos-island',
     label: 'Lagos Island',
     areas: 'VI, Ikoyi, Lekki, Oniru, Ajah, Marina',
-    fee: 0,
+    fee: DEFAULT_STORE_PRICING.lagosIslandFee,
     eta: 'Same-day / Next-day dispatch',
   },
   {
     id: 'lagos-mainland',
     label: 'Lagos Mainland',
     areas: 'Ikeja, Surulere, Yaba, Gbagada, Festac',
-    fee: 2500,
+    fee: DEFAULT_STORE_PRICING.lagosMainlandFee,
     eta: '24-hour rider dispatch',
   },
   {
     id: 'outside-lagos',
     label: 'Outside Lagos',
     areas: 'Abuja, Port Harcourt, Ibadan & Nationwide',
-    fee: 4500,
+    fee: DEFAULT_STORE_PRICING.outsideLagosFee,
     eta: '2–4 business days express waybill',
   },
 ];
@@ -68,23 +84,49 @@ export function formatNaira(amount: number): string {
   return `₦${amount.toLocaleString('en-NG')}`;
 }
 
-export function getDeliveryZone(zoneId: DeliveryZoneId): DeliveryZoneOption {
-  return DELIVERY_ZONES.find((zone) => zone.id === zoneId) ?? DELIVERY_ZONES[0];
+export function getDeliveryZonesWithPricing(
+  storePricing: StoreGp9Pricing = DEFAULT_STORE_PRICING,
+): DeliveryZoneOption[] {
+  return DELIVERY_ZONES.map((zone) => {
+    if (zone.id === 'lagos-island') {
+      return { ...zone, fee: storePricing.lagosIslandFee };
+    }
+    if (zone.id === 'lagos-mainland') {
+      return { ...zone, fee: storePricing.lagosMainlandFee };
+    }
+    return { ...zone, fee: storePricing.outsideLagosFee };
+  });
 }
 
-export function calculateOrderPricing(quantity: number, zoneId: DeliveryZoneId): OrderPricingSummary {
-  const safeQuantity = Number.isFinite(quantity) ? Math.max(1, Math.min(10, Math.floor(quantity))) : 1;
-  const zone = getDeliveryZone(zoneId);
-  const subtotal = safeQuantity * OFFER_PRICE_NGN;
-  const regularSubtotal = safeQuantity * REGULAR_PRICE_NGN;
-  const savings = regularSubtotal - subtotal;
+export function getDeliveryZone(
+  zoneId: DeliveryZoneId,
+  storePricing: StoreGp9Pricing = DEFAULT_STORE_PRICING,
+): DeliveryZoneOption {
+  const zones = getDeliveryZonesWithPricing(storePricing);
+  return zones.find((zone) => zone.id === zoneId) ?? zones[0];
+}
+
+export function calculateOrderPricing(
+  quantity: number,
+  zoneId: DeliveryZoneId,
+  storePricing: StoreGp9Pricing = DEFAULT_STORE_PRICING,
+): OrderPricingSummary {
+  const safeQuantity = Number.isFinite(quantity)
+    ? Math.max(1, Math.min(10, Math.floor(quantity)))
+    : 1;
+  const zone = getDeliveryZone(zoneId, storePricing);
+  const unitOfferPrice = storePricing.offerPriceNgn;
+  const unitRegularPrice = storePricing.regularPriceNgn;
+  const subtotal = safeQuantity * unitOfferPrice;
+  const regularSubtotal = safeQuantity * unitRegularPrice;
+  const savings = Math.max(0, regularSubtotal - subtotal);
   const deliveryFee = zone.fee;
   const total = subtotal + deliveryFee;
 
   return {
     quantity: safeQuantity,
-    unitRegularPrice: REGULAR_PRICE_NGN,
-    unitOfferPrice: OFFER_PRICE_NGN,
+    unitRegularPrice,
+    unitOfferPrice,
     subtotal,
     regularSubtotal,
     savings,
@@ -136,10 +178,13 @@ export interface WhatsAppOrderPayload {
   total: number;
 }
 
-export function buildWhatsAppDirectUrl(customMessage?: string): string {
+export function buildWhatsAppDirectUrl(
+  customMessage?: string,
+  offerPriceNgn = OFFER_PRICE_NGN,
+): string {
   const message =
     customMessage ??
-    'Hello, I would like to ask about the HainoTeko GP-9 Smart Watch Valued Combo (₦45,000).';
+    `Hello, I would like to ask about the HainoTeko GP-9 Smart Watch Valued Combo (${formatNaira(offerPriceNgn)}).`;
   return `https://wa.me/${SALES_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 

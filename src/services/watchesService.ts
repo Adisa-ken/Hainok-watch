@@ -191,6 +191,22 @@ export async function updateCustomWatchStock(watchId: string, inStock: boolean):
   }
 }
 
+export async function updateCustomWatchPriceLabel(
+  watchId: string,
+  priceLabel: string,
+): Promise<void> {
+  const path = `${WATCHES_COLLECTION}/${watchId}`;
+  try {
+    await updateDoc(doc(db, WATCHES_COLLECTION, watchId), {
+      priceLabel: priceLabel.trim().slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+    clearFeaturedWatchesCache();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteCustomWatch(watchId: string): Promise<void> {
   const path = `${WATCHES_COLLECTION}/${watchId}`;
   try {

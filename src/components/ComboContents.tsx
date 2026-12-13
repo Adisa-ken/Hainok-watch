@@ -1,11 +1,16 @@
 import { Check } from 'lucide-react';
 import { EXECUTIVE_ACCESSORIES, SMART_DEVICES } from '../data/gp9Catalog';
+import { OFFER_PRICE_NGN, formatNaira } from '../utils/orderPricing';
 
 interface ComboContentsProps {
   onOrderClick: () => void;
+  offerPriceNgn?: number;
 }
 
-export function ComboContents({ onOrderClick }: ComboContentsProps) {
+export function ComboContents({
+  onOrderClick,
+  offerPriceNgn = OFFER_PRICE_NGN,
+}: ComboContentsProps) {
   return (
     <section id="package" className="bg-[#F7F5F0] py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -103,9 +108,9 @@ export function ComboContents({ onOrderClick }: ComboContentsProps) {
               <button
                 type="button"
                 onClick={onOrderClick}
-                className="w-full rounded-lg bg-[#141416] px-6 py-3.5 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#27272B] sm:w-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A6721]"
+                className="w-full rounded-lg bg-[#141416] px-6 py-3.5 text-sm font-semibold text-[#F7F5F0] transition-colors hover:bg-[#27272B] sm:w-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A6721] tabular-nums"
               >
-                Reserve Your 5-Piece Combo — ₦45,000
+                Reserve Your 5-Piece Combo — {formatNaira(offerPriceNgn)}
               </button>
             </div>
           </div>

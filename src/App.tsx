@@ -11,9 +11,11 @@ import { ShopWatchesPage } from './components/ShopWatchesPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { resolveAppView, type AppView } from './utils/appRoute';
 import { initGoogleAnalytics, trackBeginCheckout, trackPageView } from './utils/analytics';
-import { OFFER_PRICE_NGN } from './utils/orderPricing';
+import { DEFAULT_STORE_PRICING, type StoreGp9Pricing } from './utils/orderPricing';
 import type { CustomWatchRecord } from './utils/customWatchCore';
+import type { CatalogWatchPriceRecord } from './utils/productPricingCore';
 import { fetchFeaturedLandingWatches } from './services/watchesService';
+import { fetchCatalogWatchPrices, fetchStoreGp9Pricing } from './services/pricingService';
 
 function getInitialView(): AppView {
   if (typeof window === 'undefined') return 'sales';
@@ -24,6 +26,10 @@ export default function App() {
   const [view, setView] = useState<AppView>(getInitialView);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [customWatches, setCustomWatches] = useState<CustomWatchRecord[]>([]);
+  const [storePricing, setStorePricing] = useState<StoreGp9Pricing>(DEFAULT_STORE_PRICING);
+  const [catalogWatchPrices, setCatalogWatchPrices] = useState<
+    Record<string, CatalogWatchPriceRecord>
+  >({});
 
   useEffect(() => {
     initGoogleAnalytics();
@@ -38,10 +44,15 @@ export default function App() {
     trackPageView(view);
     if (view !== 'admin') {
       let active = true;
-      void fetchFeaturedLandingWatches().then((items) => {
-        if (active) {
-          setCustomWatches(items);
-        }
+      void Promise.all([
+        fetchFeaturedLandingWatches(),
+        fetchStoreGp9Pricing(),
+        fetchCatalogWatchPrices(),
+      ]).then(([items, gp9Pricing, watchPrices]) => {
+        if (!active) return;
+        setCustomWatches(items);
+        setStorePricing(gp9Pricing);
+        setCatalogWatchPrices(watchPrices);
       });
       return () => {
         active = false;
@@ -50,7 +61,7 @@ export default function App() {
   }, [view]);
 
   const openCheckout = () => {
-    trackBeginCheckout(1, OFFER_PRICE_NGN, view);
+    trackBeginCheckout(1, storePricing.offerPriceNgn, view);
     setIsCheckoutOpen(true);
   };
   const closeCheckout = () => setIsCheckoutOpen(false);
@@ -76,37 +87,54 @@ export default function App() {
             onBackToSales={() => navigateToView('sales')}
             onOrderGp9Click={openCheckout}
             customWatches={customWatches}
+            storePricing={storePricing}
+            catalogWatchPrices={catalogWatchPrices}
           />
-          <CheckoutModal isOpen={isCheckoutOpen} onClose={closeCheckout} />
+          <CheckoutModal
+            isOpen={isCheckoutOpen}
+            onClose={closeCheckout}
+            storePricing={storePricing}
+          />
         </>
       ) : (
         <div className="min-h-screen bg-[#F7F5F0] text-[#141416]">
           <Navbar
             onOrderClick={openCheckout}
             onShopMoreClick={() => navigateToView('shop')}
+            offerPriceNgn={storePricing.offerPriceNgn}
           />
 
           <main>
             <HeroShowcase
               onOrderClick={openCheckout}
               onShopMoreClick={() => navigateToView('shop')}
+              storePricing={storePricing}
+              customWatchesCount={customWatches.length}
             />
-            <ComboContents onOrderClick={openCheckout} />
+            <ComboContents
+              onOrderClick={openCheckout}
+              offerPriceNgn={storePricing.offerPriceNgn}
+            />
             <WatchCapabilities />
             <OfferAndProof
               onOrderClick={openCheckout}
               onShopMoreClick={() => navigateToView('shop')}
               customWatches={customWatches}
+              storePricing={storePricing}
             />
           </main>
 
           <Footer
             onOrderClick={openCheckout}
             onShopMoreClick={() => navigateToView('shop')}
-            onAdminClick={() => navigateToView('admin')}
+            storePricing={storePricing}
           />
 
-          <CheckoutModal isOpen={isCheckoutOpen} onClose={closeCheckout} />
+          <CheckoutModal
+            isOpen={isCheckoutOpen}
+            onClose={closeCheckout}
+            storePricing={storePricing}
+          />
         </div>
       )}
     </ErrorBoundary>

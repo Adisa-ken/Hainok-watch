@@ -30,10 +30,30 @@ service cloud.firestore {
       );
     }
 
+    function hasCustomGp9Pricing() {
+      return exists(/databases/$(database)/documents/storePricing/gp9);
+    }
+
+    function customGp9Pricing() {
+      return get(/databases/$(database)/documents/storePricing/gp9).data;
+    }
+
+    function expectedGp9OfferPrice() {
+      return hasCustomGp9Pricing() ? customGp9Pricing().offerPriceNgn : 45000;
+    }
+
     function isValidDeliveryFeeForZone(zone, fee) {
-      return (zone == 'lagos-island' && fee == 0) ||
-             (zone == 'lagos-mainland' && fee == 2500) ||
-             (zone == 'outside-lagos' && fee == 4500);
+      return hasCustomGp9Pricing()
+        ? (
+            (zone == 'lagos-island' && fee == customGp9Pricing().lagosIslandFee) ||
+            (zone == 'lagos-mainland' && fee == customGp9Pricing().lagosMainlandFee) ||
+            (zone == 'outside-lagos' && fee == customGp9Pricing().outsideLagosFee)
+          )
+        : (
+            (zone == 'lagos-island' && fee == 0) ||
+            (zone == 'lagos-mainland' && fee == 2500) ||
+            (zone == 'outside-lagos' && fee == 4500)
+          );
     }
 
     function isValidOrderFields(data) {
@@ -56,9 +76,9 @@ service cloud.firestore {
         data.deliveryZone in ['lagos-island', 'lagos-mainland', 'outside-lagos'] &&
         data.zoneLabel is string && data.zoneLabel.size() >= 2 && data.zoneLabel.size() <= 60 &&
         data.quantity is int && data.quantity >= 1 && data.quantity <= 10 &&
-        data.unitOfferPrice is int && data.unitOfferPrice == 45000 &&
-        data.deliveryFee is int && isValidDeliveryFeeForZone(data.deliveryZone, data.deliveryFee) &&
-        data.total is int && data.total == (data.quantity * 45000) + data.deliveryFee &&
+        data.unitOfferPrice is int && data.unitOfferPrice >= 1000 && data.unitOfferPrice <= 5000000 &&
+        data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 500000 &&
+        data.total is int && data.total == (data.quantity * data.unitOfferPrice) + data.deliveryFee &&
         data.paymentMethod in ['cash-on-delivery', 'bank-transfer'] &&
         data.note is string && data.note.size() <= 300 &&
         data.status in ['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] &&
@@ -69,6 +89,8 @@ service cloud.firestore {
 
     function isValidOrderCreate(data) {
       return isValidOrderFields(data) &&
+        data.unitOfferPrice == expectedGp9OfferPrice() &&
+        isValidDeliveryFeeForZone(data.deliveryZone, data.deliveryFee) &&
         data.status == 'pending' &&
         data.syncedToSheet == false &&
         data.createdAt == request.time &&
@@ -182,6 +204,44 @@ service cloud.firestore {
         data.updatedAt == request.time;
     }
 
+    function isValidGp9Pricing(data) {
+      return data.keys().hasAll([
+          'regularPriceNgn', 'offerPriceNgn', 'lagosIslandFee',
+          'lagosMainlandFee', 'outsideLagosFee', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'regularPriceNgn', 'offerPriceNgn', 'lagosIslandFee',
+          'lagosMainlandFee', 'outsideLagosFee', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.regularPriceNgn is int && data.regularPriceNgn >= 1000 && data.regularPriceNgn <= 5000000 &&
+        data.offerPriceNgn is int && data.offerPriceNgn >= 1000 && data.offerPriceNgn <= 5000000 &&
+        data.offerPriceNgn <= data.regularPriceNgn &&
+        data.lagosIslandFee is int && data.lagosIslandFee >= 0 && data.lagosIslandFee <= 500000 &&
+        data.lagosMainlandFee is int && data.lagosMainlandFee >= 0 && data.lagosMainlandFee <= 500000 &&
+        data.outsideLagosFee is int && data.outsideLagosFee >= 0 && data.outsideLagosFee <= 500000 &&
+        data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 128 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidWatchPrice(data, docId) {
+      return data.keys().hasAll([
+          'watchId', 'modelCode', 'priceNgn', 'regularPriceNgn', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'watchId', 'modelCode', 'priceNgn', 'regularPriceNgn', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.watchId is string && data.watchId == docId &&
+        data.watchId.size() >= 2 && data.watchId.size() <= 64 &&
+        data.modelCode is string && data.modelCode.size() >= 2 && data.modelCode.size() <= 24 && data.modelCode.matches('^[A-Za-z0-9_\\-]{2,24}$') &&
+        data.priceNgn is int && data.priceNgn >= 1000 && data.priceNgn <= 50000000 &&
+        data.regularPriceNgn is int && (
+          data.regularPriceNgn == 0 ||
+          (data.regularPriceNgn >= data.priceNgn && data.regularPriceNgn <= 50000000)
+        ) &&
+        data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 128 &&
+        data.updatedAt == request.time;
+    }
+
     // Startup connection check document (no PII)
     match /test/connection {
       allow get: if true;
@@ -204,6 +264,21 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(orderId);
     }
 
+    // Storefront GP-9 Combo & Delivery Zone Pricing (public read, admin write; no PII)
+    match /storePricing/{pricingId} {
+      allow get: if pricingId == 'gp9';
+      allow list, delete: if false;
+      allow create, update: if isAdmin() && pricingId == 'gp9' && isValidGp9Pricing(incoming());
+    }
+
+    // Catalog Wristwatch Prices maintained by Admin (public active prices, no PII)
+    match /watchPrices/{watchId} {
+      allow get: if isValidId(watchId) && (resource.data.priceNgn > 0 || isAdmin());
+      allow list: if resource.data.priceNgn > 0 || isAdmin();
+      allow create, update: if isAdmin() && isValidId(watchId) && isValidWatchPrice(incoming(), watchId);
+      allow delete: if isAdmin() && isValidId(watchId);
+    }
+
     // Storefront wristwatches managed by Admin (no PII)
     match /watches/{watchId} {
       allow get: if isValidId(watchId) && (resource.data.featuredOnLanding == true || isAdmin());
@@ -212,6 +287,7 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(watchId) && isValidCustomWatchUpdate(incoming(), existing()) && (
         incoming().diff(existing()).affectedKeys().hasOnly(['featuredOnLanding', 'updatedAt']) ||
         incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'updatedAt']) ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['priceLabel', 'updatedAt']) ||
         incoming().diff(existing()).affectedKeys().hasOnly([
           'modelCode', 'name', 'brandLabel', 'colorway', 'strapType',
           'priceLabel', 'highlights', 'image', 'featuredOnLanding', 'inStock', 'updatedAt'

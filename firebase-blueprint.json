@@ -270,6 +270,101 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Gp9StorePricing": {
+      "title": "Gp9StorePricing",
+      "description": "Admin-maintained offer price, regular price, and delivery zone fees for the flagship GP-9 combo.",
+      "type": "object",
+      "properties": {
+        "regularPriceNgn": {
+          "type": "integer",
+          "description": "Compare-at regular retail price in Nigerian Naira (1000 to 5000000)."
+        },
+        "offerPriceNgn": {
+          "type": "integer",
+          "description": "Active GP-9 combo selling price in Nigerian Naira (1000 to regularPriceNgn)."
+        },
+        "lagosIslandFee": {
+          "type": "integer",
+          "description": "Delivery fee in Naira for Lagos Island (0 to 500000)."
+        },
+        "lagosMainlandFee": {
+          "type": "integer",
+          "description": "Delivery fee in Naira for Lagos Mainland (0 to 500000)."
+        },
+        "outsideLagosFee": {
+          "type": "integer",
+          "description": "Delivery fee in Naira for Outside Lagos (0 to 500000)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "UID or email of the admin who updated pricing."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when store pricing was updated."
+        }
+      },
+      "required": [
+        "regularPriceNgn",
+        "offerPriceNgn",
+        "lagosIslandFee",
+        "lagosMainlandFee",
+        "outsideLagosFee",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "CatalogWatchPrice": {
+      "title": "CatalogWatchPrice",
+      "description": "Admin-maintained price override for a built-in storefront wristwatch.",
+      "type": "object",
+      "properties": {
+        "watchId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]{2,64}$",
+          "description": "Catalog wristwatch identifier matching watchesCatalog id."
+        },
+        "modelCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9_-]{2,24}$",
+          "description": "Watch reference model code."
+        },
+        "priceNgn": {
+          "type": "integer",
+          "description": "Selling price in Nigerian Naira (1000 to 50000000)."
+        },
+        "regularPriceNgn": {
+          "type": "integer",
+          "description": "Optional compare-at price in Nigerian Naira (0 or >= priceNgn)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "description": "UID or email of the admin who updated the watch price."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the watch price was saved."
+        }
+      },
+      "required": [
+        "watchId",
+        "modelCode",
+        "priceNgn",
+        "regularPriceNgn",
+        "updatedBy",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -284,6 +379,18 @@
         "$ref": "#/entities/CustomWatch"
       },
       "description": "Admin-added wristwatches displayed on the landing page and shop vault."
+    },
+    "/storePricing/{pricingId}": {
+      "schema": {
+        "$ref": "#/entities/Gp9StorePricing"
+      },
+      "description": "Storefront GP-9 pricing and delivery fee configuration (singleton id: gp9)."
+    },
+    "/watchPrices/{watchId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogWatchPrice"
+      },
+      "description": "Admin-maintained prices for catalog wristwatches."
     },
     "/adminConfig/{configId}": {
       "schema": {

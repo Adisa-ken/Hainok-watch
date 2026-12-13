@@ -1,13 +1,26 @@
-import { SALES_WHATSAPP_DISPLAY, buildWhatsAppDirectUrl } from '../utils/orderPricing';
+import {
+  DEFAULT_STORE_PRICING,
+  SALES_WHATSAPP_DISPLAY,
+  buildWhatsAppDirectUrl,
+  formatNaira,
+  type StoreGp9Pricing,
+} from '../utils/orderPricing';
 import { trackWhatsAppLead } from '../utils/analytics';
 
 interface FooterProps {
   onOrderClick: () => void;
   onShopMoreClick: () => void;
-  onAdminClick: () => void;
+  storePricing?: StoreGp9Pricing;
 }
 
-export function Footer({ onOrderClick, onShopMoreClick, onAdminClick }: FooterProps) {
+export function Footer({
+  onOrderClick,
+  onShopMoreClick,
+  storePricing = DEFAULT_STORE_PRICING,
+}: FooterProps) {
+  const offerFormatted = formatNaira(storePricing.offerPriceNgn);
+  const regularFormatted = formatNaira(storePricing.regularPriceNgn);
+
   return (
     <>
       <footer className="border-t border-[#141416]/12 bg-[#F7F5F0] pb-20 md:pb-10 pt-10">
@@ -15,8 +28,11 @@ export function Footer({ onOrderClick, onShopMoreClick, onAdminClick }: FooterPr
           <div>
             <p className="font-display text-lg font-semibold text-[#141416]">HainoTeko GP-9</p>
             <p className="mt-1 text-xs text-[#5C5952]">
-              Smart Watch GP-9 Valued Combo · Free Delivery around Lagos Island (VI, Ikoyi, Lekki,
-              Oniru &amp; Ajah)
+              Smart Watch GP-9 Valued Combo ·{' '}
+              {storePricing.lagosIslandFee === 0
+                ? 'Free Delivery'
+                : `${formatNaira(storePricing.lagosIslandFee)} Delivery`}{' '}
+              around Lagos Island (VI, Ikoyi, Lekki, Oniru &amp; Ajah)
             </p>
           </div>
 
@@ -41,7 +57,7 @@ export function Footer({ onOrderClick, onShopMoreClick, onAdminClick }: FooterPr
               Shop More Watches
             </a>
             <a
-              href={buildWhatsAppDirectUrl()}
+              href={buildWhatsAppDirectUrl(undefined, storePricing.offerPriceNgn)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsAppLead({ source: 'footer' })}
@@ -52,20 +68,10 @@ export function Footer({ onOrderClick, onShopMoreClick, onAdminClick }: FooterPr
             <button
               type="button"
               onClick={onOrderClick}
-              className="font-semibold text-[#8A6721] hover:text-[#141416] transition-colors cursor-pointer"
+              className="font-semibold text-[#8A6721] hover:text-[#141416] transition-colors cursor-pointer tabular-nums"
             >
-              Order Combo — ₦45,000
+              Order Combo — {offerFormatted}
             </button>
-            <a
-              href="/admin"
-              onClick={(e) => {
-                e.preventDefault();
-                onAdminClick();
-              }}
-              className="text-[#7D786E] hover:text-[#141416] transition-colors"
-            >
-              Store Admin
-            </a>
           </div>
         </div>
       </footer>
@@ -75,10 +81,16 @@ export function Footer({ onOrderClick, onShopMoreClick, onAdminClick }: FooterPr
         <div className="mx-auto flex max-w-md items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-[#F7F5F0] tabular-nums">
-              ₦45,000{' '}
-              <span className="font-normal text-[#9D988E] line-through ml-1">₦60,000</span>
+              {offerFormatted}{' '}
+              <span className="font-normal text-[#9D988E] line-through ml-1">
+                {regularFormatted}
+              </span>
             </p>
-            <p className="truncate text-[11px] text-[#D4AC56]">Free Lagos Island Delivery</p>
+            <p className="truncate text-[11px] text-[#D4AC56]">
+              {storePricing.lagosIslandFee === 0
+                ? 'Free Lagos Island Delivery'
+                : `${formatNaira(storePricing.lagosIslandFee)} Lagos Island Delivery`}
+            </p>
           </div>
 
           <button

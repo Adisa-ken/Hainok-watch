@@ -1,9 +1,16 @@
+import { OFFER_PRICE_NGN, formatNaira } from '../utils/orderPricing';
+
 interface NavbarProps {
   onOrderClick: () => void;
   onShopMoreClick: () => void;
+  offerPriceNgn?: number;
 }
 
-export function Navbar({ onOrderClick, onShopMoreClick }: NavbarProps) {
+export function Navbar({
+  onOrderClick,
+  onShopMoreClick,
+  offerPriceNgn = OFFER_PRICE_NGN,
+}: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#121215]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
@@ -60,7 +67,7 @@ export function Navbar({ onOrderClick, onShopMoreClick }: NavbarProps) {
             onClick={onOrderClick}
             className="rounded-lg bg-[#D4AC56] px-4 py-2.5 text-sm font-semibold text-[#121215] transition-colors hover:bg-[#E0BC6C] whitespace-nowrap shrink-0 tabular-nums cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F5F0]"
           >
-            Order ₦45,000
+            Order {formatNaira(offerPriceNgn)}
           </button>
         </div>
       </div>

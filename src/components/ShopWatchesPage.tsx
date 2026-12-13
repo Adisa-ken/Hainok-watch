@@ -22,7 +22,15 @@ import {
   buildCustomWatchWhatsAppUrl,
   type CustomWatchRecord,
 } from '../utils/customWatchCore';
-import { SALES_WHATSAPP_DISPLAY, buildWhatsAppDirectUrl } from '../utils/orderPricing';
+import {
+  DEFAULT_STORE_PRICING,
+  SALES_WHATSAPP_DISPLAY,
+  SALES_WHATSAPP_NUMBER,
+  buildWhatsAppDirectUrl,
+  formatNaira,
+  type StoreGp9Pricing,
+} from '../utils/orderPricing';
+import type { CatalogWatchPriceRecord } from '../utils/productPricingCore';
 import {
   trackCollectionFilter,
   trackWatchQuickView,
@@ -33,6 +41,8 @@ interface ShopWatchesPageProps {
   onBackToSales: () => void;
   onOrderGp9Click: () => void;
   customWatches?: CustomWatchRecord[];
+  storePricing?: StoreGp9Pricing;
+  catalogWatchPrices?: Record<string, CatalogWatchPriceRecord>;
 }
 
 function CustomWatchThumb({ watch }: { watch: CustomWatchRecord }) {
@@ -62,12 +72,39 @@ function CustomWatchThumb({ watch }: { watch: CustomWatchRecord }) {
 
 type QuickViewWatchItem = WristWatchItem & {
   priceLabel?: string;
+  priceNgn?: number;
+  regularPriceNgn?: number;
 };
+
+function buildPricedWatchInquiryUrl(watch: QuickViewWatchItem): string {
+  const effectivePrice =
+    watch.priceNgn && watch.priceNgn > 0
+      ? formatNaira(watch.priceNgn)
+      : watch.priceLabel?.trim() || '';
+
+  if (!effectivePrice) {
+    return buildWatchInquiryWhatsAppUrl(watch);
+  }
+
+  const message = [
+    `Hello Sales Manager, I would like to order / inquire about this wristwatch:`,
+    `Watch: ${watch.name}`,
+    `Collection: ${watch.collectionLabel}`,
+    `Finish: ${watch.colorway}`,
+    `Model Ref: ${watch.modelCode}`,
+    `Listed Price: ${effectivePrice}`,
+    `Please confirm availability and delivery details.`,
+  ].join('\n');
+
+  return `https://wa.me/${SALES_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
 
 export function ShopWatchesPage({
   onBackToSales,
   onOrderGp9Click,
   customWatches = [],
+  storePricing = DEFAULT_STORE_PRICING,
+  catalogWatchPrices = {},
 }: ShopWatchesPageProps) {
   const [brandFilter, setBrandFilter] = useState<'all' | WatchBrandId>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -197,7 +234,7 @@ export function ShopWatchesPage({
               onClick={onOrderGp9Click}
               className="rounded-lg bg-[#D4AC56] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#121215] transition-colors hover:bg-[#E0BC6C] whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
             >
-              Order GP-9 ₦45,000
+              Order GP-9 {formatNaira(storePricing.offerPriceNgn)}
             </button>
           </div>
         </div>
@@ -515,85 +552,109 @@ export function ShopWatchesPage({
               </div>
             ) : (
               <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleWatches.map((watch) => (
-                  <article
-                    key={watch.id}
-                    className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#141416]/12 bg-white transition-colors hover:border-[#8A6721]/60"
-                  >
-                    <div>
-                      <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141416]/5">
-                        <img
-                          src={watch.image}
-                          alt={`${watch.name} — ${watch.colorway}`}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => openQuickView(watch)}
-                          aria-label={`Inspect ${watch.name}`}
-                          className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-[#121215]/85 px-3 py-1.5 text-[11px] font-medium text-[#F7F5F0] backdrop-blur-xs transition-colors hover:bg-[#121215] cursor-pointer"
-                        >
-                          {watch.video ? (
-                            <Play className="h-3 w-3 text-[#D4AC56]" aria-hidden="true" />
-                          ) : (
-                            <Expand className="h-3 w-3 text-[#D4AC56]" aria-hidden="true" />
-                          )}
-                          <span>
-                            {watch.video
-                              ? 'Photo + Video'
-                              : watch.gallery && watch.gallery.length > 1
-                                ? `${watch.gallery.length} Views`
-                                : 'Inspect'}
-                          </span>
-                        </button>
-                      </div>
+                {visibleWatches.map((watch) => {
+                  const livePrice = catalogWatchPrices[watch.id];
+                  const modalWatch: QuickViewWatchItem = {
+                    ...watch,
+                    priceNgn: livePrice?.priceNgn,
+                    regularPriceNgn: livePrice?.regularPriceNgn,
+                  };
 
-                      <div className="p-5 pb-0">
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wider uppercase">
-                          <span className="text-[#8A6721]">{watch.collectionLabel}</span>
-                          <span className="text-[#6B675E] tabular-nums">{watch.modelCode}</span>
+                  return (
+                    <article
+                      key={watch.id}
+                      className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#141416]/12 bg-white transition-colors hover:border-[#8A6721]/60"
+                    >
+                      <div>
+                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141416]/5">
+                          <img
+                            src={watch.image}
+                            alt={`${watch.name} — ${watch.colorway}`}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => openQuickView(modalWatch)}
+                            aria-label={`Inspect ${watch.name}`}
+                            className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-[#121215]/85 px-3 py-1.5 text-[11px] font-medium text-[#F7F5F0] backdrop-blur-xs transition-colors hover:bg-[#121215] cursor-pointer"
+                          >
+                            {watch.video ? (
+                              <Play className="h-3 w-3 text-[#D4AC56]" aria-hidden="true" />
+                            ) : (
+                              <Expand className="h-3 w-3 text-[#D4AC56]" aria-hidden="true" />
+                            )}
+                            <span>
+                              {watch.video
+                                ? 'Photo + Video'
+                                : watch.gallery && watch.gallery.length > 1
+                                  ? `${watch.gallery.length} Views`
+                                  : 'Inspect'}
+                            </span>
+                          </button>
                         </div>
 
-                        <h3 className="mt-1.5 font-display text-lg font-semibold leading-snug text-[#141416]">
-                          {watch.name}
-                        </h3>
+                        <div className="p-5 pb-0">
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wider uppercase">
+                            <span className="text-[#8A6721]">{watch.collectionLabel}</span>
+                            <span className="text-[#6B675E] tabular-nums">{watch.modelCode}</span>
+                          </div>
 
-                        <p className="mt-1 text-xs leading-relaxed text-[#4E4C46]">
-                          {watch.colorway}
-                        </p>
+                          <h3 className="mt-1.5 font-display text-lg font-semibold leading-snug text-[#141416]">
+                            {watch.name}
+                          </h3>
 
-                        <ul className="mt-3 space-y-1 border-t border-[#141416]/10 pt-3 text-xs text-[#5C5952]">
-                          {watch.highlights.slice(0, 2).map((item) => (
-                            <li key={item}>· {item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#4E4C46]">
+                            {watch.colorway}
+                          </p>
 
-                    <div className="p-5 pt-4">
-                      <div className="mb-3 flex items-baseline justify-between">
-                        <span className="text-[11px] font-medium text-[#6B675E] uppercase tracking-wide">
-                          Asking Price
-                        </span>
-                        <span className="text-xs font-semibold text-[#141416]">
-                          Inquire on WhatsApp
-                        </span>
+                          <ul className="mt-3 space-y-1 border-t border-[#141416]/10 pt-3 text-xs text-[#5C5952]">
+                            {watch.highlights.slice(0, 2).map((item) => (
+                              <li key={item}>· {item}</li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
 
-                      <a
-                        href={buildWatchInquiryWhatsAppUrl(watch)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => trackWhatsAppLead({ source: 'watch_card', watch })}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#14532D] px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#166534]"
-                      >
-                        <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>Ask Price on WhatsApp</span>
-                      </a>
-                    </div>
-                  </article>
-                ))}
+                      <div className="p-5 pt-4">
+                        <div className="mb-3 flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] font-medium text-[#6B675E] uppercase tracking-wide">
+                            {livePrice ? 'Price' : 'Asking Price'}
+                          </span>
+                          <div className="flex items-baseline gap-2 text-right tabular-nums">
+                            {livePrice ? (
+                              <>
+                                {livePrice.regularPriceNgn > livePrice.priceNgn && (
+                                  <span className="text-[11px] text-[#7D786E] line-through">
+                                    {formatNaira(livePrice.regularPriceNgn)}
+                                  </span>
+                                )}
+                                <span className="text-sm font-bold text-[#141416]">
+                                  {formatNaira(livePrice.priceNgn)}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xs font-semibold text-[#141416]">
+                                Inquire on WhatsApp
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <a
+                          href={buildPricedWatchInquiryUrl(modalWatch)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => trackWhatsAppLead({ source: 'watch_card', watch })}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#14532D] px-4 py-3 text-xs font-semibold text-white transition-colors hover:bg-[#166534]"
+                        >
+                          <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>{livePrice ? 'Order / Ask on WhatsApp' : 'Ask Price on WhatsApp'}</span>
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
 
@@ -611,7 +672,8 @@ export function ShopWatchesPage({
                   <p className="mt-2 text-sm leading-relaxed text-[#D6D2C9]">
                     Looking for a specific watch model, gift box pairing, or bulk order? Chat with
                     our sales manager directly on WhatsApp ({SALES_WHATSAPP_DISPLAY}), or return to
-                    our bestselling 5-piece HainoTeko GP-9 Valued Combo at ₦45,000.
+                    our bestselling 5-piece HainoTeko GP-9 Valued Combo at{' '}
+                    {formatNaira(storePricing.offerPriceNgn)}.
                   </p>
                 </div>
 
@@ -760,16 +822,32 @@ export function ShopWatchesPage({
                 </div>
 
                 <div className="mt-6 border-t border-[#141416]/10 pt-5">
-                  <div className="mb-3 flex items-baseline justify-between text-xs">
+                  <div className="mb-3 flex items-baseline justify-between gap-2 text-xs">
                     <span className="text-[#5C5952]">Asking Price</span>
-                    <span className="font-semibold text-[#141416] tabular-nums">
-                      {selectedWatch.priceLabel ||
-                        `Direct WhatsApp Quote (${SALES_WHATSAPP_DISPLAY})`}
-                    </span>
+                    <div className="flex items-baseline gap-2 font-semibold text-[#141416] tabular-nums">
+                      {selectedWatch.priceNgn && selectedWatch.priceNgn > 0 ? (
+                        <>
+                          {selectedWatch.regularPriceNgn &&
+                            selectedWatch.regularPriceNgn > selectedWatch.priceNgn && (
+                              <span className="text-[11px] font-normal text-[#7D786E] line-through">
+                                {formatNaira(selectedWatch.regularPriceNgn)}
+                              </span>
+                            )}
+                          <span className="text-base font-bold text-[#141416]">
+                            {formatNaira(selectedWatch.priceNgn)}
+                          </span>
+                        </>
+                      ) : (
+                        <span>
+                          {selectedWatch.priceLabel ||
+                            `Direct WhatsApp Quote (${SALES_WHATSAPP_DISPLAY})`}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <a
-                    href={buildWatchInquiryWhatsAppUrl(selectedWatch)}
+                    href={buildPricedWatchInquiryUrl(selectedWatch)}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() =>
@@ -778,7 +856,11 @@ export function ShopWatchesPage({
                     className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#14532D] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#166534]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Ask Price on WhatsApp</span>
+                    <span>
+                      {selectedWatch.priceNgn || selectedWatch.priceLabel
+                        ? 'Order / Ask on WhatsApp'
+                        : 'Ask Price on WhatsApp'}
+                    </span>
                   </a>
                 </div>
               </div>

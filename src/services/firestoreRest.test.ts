@@ -4,8 +4,12 @@ import {
   buildFeaturedWatchesQueryBody,
   buildOrderRestCommitBody,
   buildOrderRestCommitEndpoint,
+  buildStorePricingGetEndpoint,
+  buildWatchPricesQueryBody,
   buildWatchesRunQueryEndpoint,
+  parseFirestoreGp9PricingDocument,
   parseFirestoreWatchDocument,
+  parseFirestoreWatchPriceDocument,
 } from './firestoreRest';
 
 test('buildOrderRestCommitEndpoint targets the configured project and database', () => {
@@ -98,5 +102,51 @@ test('parseFirestoreWatchDocument decodes Firestore REST watch fields cleanly', 
   assert.equal(parsed.priceLabel, '₦85,000');
   assert.deepEqual(parsed.highlights, ['Fluted bezel', 'Automatic movement']);
   assert.equal(parsed.featuredOnLanding, true);
+});
+
+test('storePricing and watchPrices REST helpers parse Firestore documents cleanly', () => {
+  assert.equal(
+    buildStorePricingGetEndpoint('proj-1', 'db-1', 'key-abc'),
+    'https://firestore.googleapis.com/v1/projects/proj-1/databases/db-1/documents/storePricing/gp9?key=key-abc',
+  );
+
+  const gp9 = parseFirestoreGp9PricingDocument({
+    fields: {
+      regularPriceNgn: { integerValue: '65000' },
+      offerPriceNgn: { integerValue: '49000' },
+      lagosIslandFee: { integerValue: '0' },
+      lagosMainlandFee: { integerValue: '3000' },
+      outsideLagosFee: { integerValue: '5000' },
+    },
+  });
+  assert.deepEqual(gp9, {
+    regularPriceNgn: 65000,
+    offerPriceNgn: 49000,
+    lagosIslandFee: 0,
+    lagosMainlandFee: 3000,
+    outsideLagosFee: 5000,
+  });
+
+  const queryBody = buildWatchPricesQueryBody() as {
+    structuredQuery: { from: Array<{ collectionId: string }>; limit: number };
+  };
+  assert.equal(queryBody.structuredQuery.from[0].collectionId, 'watchPrices');
+  assert.equal(queryBody.structuredQuery.limit, 150);
+
+  const watchPrice = parseFirestoreWatchPriceDocument({
+    name: 'projects/proj-1/databases/db-1/documents/watchPrices/rolex-rainbow-yacht-master',
+    fields: {
+      watchId: { stringValue: 'rolex-rainbow-yacht-master' },
+      modelCode: { stringValue: 'RLX-01' },
+      priceNgn: { integerValue: '85000' },
+      regularPriceNgn: { integerValue: '105000' },
+    },
+  });
+  assert.deepEqual(watchPrice, {
+    watchId: 'rolex-rainbow-yacht-master',
+    modelCode: 'RLX-01',
+    priceNgn: 85000,
+    regularPriceNgn: 105000,
+  });
 });
 

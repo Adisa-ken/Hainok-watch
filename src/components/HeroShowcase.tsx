@@ -2,14 +2,30 @@ import { useRef, useState } from 'react';
 import { ArrowRight, Play, ShieldCheck, Truck, Watch } from 'lucide-react';
 import { PRODUCT_MEDIA, type MediaAsset } from '../data/gp9Catalog';
 import { WRIST_WATCHES_CATALOG } from '../data/watchesCatalog';
-import { OFFER_PRICE_NGN, REGULAR_PRICE_NGN, formatNaira } from '../utils/orderPricing';
+import {
+  DEFAULT_STORE_PRICING,
+  formatNaira,
+  type StoreGp9Pricing,
+} from '../utils/orderPricing';
 
 interface HeroShowcaseProps {
   onOrderClick: () => void;
   onShopMoreClick: () => void;
+  storePricing?: StoreGp9Pricing;
+  customWatchesCount?: number;
 }
 
-export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProps) {
+export function HeroShowcase({
+  onOrderClick,
+  onShopMoreClick,
+  storePricing = DEFAULT_STORE_PRICING,
+  customWatchesCount = 0,
+}: HeroShowcaseProps) {
+  const offerFormatted = formatNaira(storePricing.offerPriceNgn);
+  const regularFormatted = formatNaira(storePricing.regularPriceNgn);
+  const savingsFormatted = formatNaira(
+    Math.max(0, storePricing.regularPriceNgn - storePricing.offerPriceNgn),
+  );
   const [selectedMedia, setSelectedMedia] = useState<MediaAsset>(PRODUCT_MEDIA[0]);
   const [failedAssets, setFailedAssets] = useState<Record<string, boolean>>({});
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -56,18 +72,21 @@ export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProp
               <div className="mt-7 border-y border-white/12 py-5">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                   <span className="font-display text-4xl font-bold text-[#F7F5F0] tabular-nums sm:text-5xl">
-                    {formatNaira(OFFER_PRICE_NGN)}
+                    {offerFormatted}
                   </span>
                   <span className="text-lg text-[#9D988E] line-through tabular-nums">
-                    {formatNaira(REGULAR_PRICE_NGN)}
+                    {regularFormatted}
                   </span>
                   <span className="text-sm font-medium text-[#D4AC56]">
-                    Save {formatNaira(REGULAR_PRICE_NGN - OFFER_PRICE_NGN)} today
+                    Save {savingsFormatted} today
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-[#D6D2C9]">
-                  Free delivery around Lagos Island (VI, Ikoyi, Lekki, Oniru &amp; Ajah) · Pay on
-                  delivery available
+                  {storePricing.lagosIslandFee === 0
+                    ? 'Free delivery'
+                    : `${formatNaira(storePricing.lagosIslandFee)} delivery`}{' '}
+                  around Lagos Island (VI, Ikoyi, Lekki, Oniru &amp; Ajah) · Pay on delivery
+                  available
                 </p>
               </div>
             </div>
@@ -78,7 +97,7 @@ export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProp
                 onClick={onOrderClick}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D4AC56] px-6 py-3.5 text-sm font-semibold text-[#121215] transition-colors hover:bg-[#E0BC6C] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F5F0]"
               >
-                <span>Order GP-9 Combo — ₦45,000</span>
+                <span>Order GP-9 Combo — {offerFormatted}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
 
@@ -102,8 +121,8 @@ export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProp
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D4AC56] hover:text-[#F7F5F0] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4AC56]"
               >
                 <span>
-                  Or browse {WRIST_WATCHES_CATALOG.length} wristwatches &amp; smart combos (Rolex,
-                  Omega, AP, Ultra Combos &amp; more)
+                  Or browse {WRIST_WATCHES_CATALOG.length + customWatchesCount} wristwatches &amp;
+                  smart combos (Rolex, Omega, AP, Ultra Combos &amp; more)
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
@@ -222,9 +241,14 @@ export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProp
           <div className="flex items-start gap-3">
             <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AC56]" aria-hidden="true" />
             <div>
-              <p className="text-sm font-semibold text-[#F7F5F0]">Free Lagos Island Delivery</p>
+              <p className="text-sm font-semibold text-[#F7F5F0]">
+                {storePricing.lagosIslandFee === 0
+                  ? 'Free Lagos Island Delivery'
+                  : 'Lagos Island Express Delivery'}
+              </p>
               <p className="mt-0.5 text-xs text-[#B8B3A8]">
-                ₦0 shipping across VI, Ikoyi, Lekki, Oniru &amp; Ajah
+                {formatNaira(storePricing.lagosIslandFee)} shipping across VI, Ikoyi, Lekki, Oniru
+                &amp; Ajah
               </p>
             </div>
           </div>
@@ -233,10 +257,10 @@ export function HeroShowcase({ onOrderClick, onShopMoreClick }: HeroShowcaseProp
             <ArrowRight className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AC56]" aria-hidden="true" />
             <div>
               <p className="text-sm font-semibold text-[#F7F5F0] tabular-nums">
-                ₦45,000 Offer Price
+                {offerFormatted} Offer Price
               </p>
               <p className="mt-0.5 text-xs text-[#B8B3A8] tabular-nums">
-                Down from ₦60,000 retail value — save ₦15,000
+                Down from {regularFormatted} retail value — save {savingsFormatted}
               </p>
             </div>
           </div>

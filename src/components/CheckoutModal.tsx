@@ -2,16 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, CheckCircle2, Copy, MessageCircle, Minus, Plus, X } from 'lucide-react';
 import { createCustomerOrder } from '../services/ordersService';
 import {
-  DELIVERY_ZONES,
+  DEFAULT_STORE_PRICING,
   SALES_WHATSAPP_DISPLAY,
   buildWhatsAppOrderUrl,
   calculateOrderPricing,
   formatNaira,
   generateOrderCode,
   getDeliveryZone,
+  getDeliveryZonesWithPricing,
   validateCheckoutForm,
   type CheckoutFormInput,
   type DeliveryZoneId,
+  type StoreGp9Pricing,
   type ValidationErrors,
 } from '../utils/orderPricing';
 import { trackPurchaseOrder, trackWhatsAppLead } from '../utils/analytics';
@@ -19,6 +21,7 @@ import { trackPurchaseOrder, trackWhatsAppLead } from '../utils/analytics';
 interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
+  storePricing?: StoreGp9Pricing;
 }
 
 interface ConfirmedOrder {
@@ -41,7 +44,11 @@ const INITIAL_FORM: CheckoutFormInput = {
   note: '',
 };
 
-export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
+export function CheckoutModal({
+  isOpen,
+  onClose,
+  storePricing = DEFAULT_STORE_PRICING,
+}: CheckoutModalProps) {
   const [form, setForm] = useState<CheckoutFormInput>(INITIAL_FORM);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
@@ -50,8 +57,9 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fallbackWhatsAppUrl, setFallbackWhatsAppUrl] = useState<string | null>(null);
 
-  const pricing = calculateOrderPricing(form.quantity, form.deliveryZone);
-  const selectedZone = getDeliveryZone(form.deliveryZone);
+  const deliveryZones = getDeliveryZonesWithPricing(storePricing);
+  const pricing = calculateOrderPricing(form.quantity, form.deliveryZone, storePricing);
+  const selectedZone = getDeliveryZone(form.deliveryZone, storePricing);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -393,7 +401,7 @@ export function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 Select Delivery Area
               </legend>
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {DELIVERY_ZONES.map((zone) => {
+                {deliveryZones.map((zone) => {
                   const isSelected = form.deliveryZone === zone.id;
                   return (
                     <label
